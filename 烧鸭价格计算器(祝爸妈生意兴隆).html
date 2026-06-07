@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="烧鸭价格计算器，录入每天斤数和单价，自动算总价">
+  <meta property="og:title" content="烧鸭价格计算器(祝爸妈生意兴隆)">
+  <meta property="og:description" content="简单好用的烧鸭价格计算工具">
+  <title>烧鸭价格计算器(祝爸妈生意兴隆)</title>
+  <style>
+    :root {
+      --bg-page: #e8ecf1;
+      --bg-header: linear-gradient(135deg, #e65100 0%, #bf360c 100%);
+      --bg-summary: #fff8e1;
+      --border-summary: #ffb300;
+      --color-money: #b71c1c;
+      --bg-month-nav: #e3f2fd;
+      --border-month-nav: #90caf9;
+      --color-month: #0d47a1;
+      --bg-table-head: #1b5e20;
+      --bg-table-head-date: #f48fb1;
+      --bg-table-head-input: #2196f3;
+      --bg-col-date: #fff0f5;
+      --bg-col-date-even: #fce4ec;
+      --bg-col-date-today: #f8bbd0;
+      --bg-col-input: #ffffff;
+      --bg-col-total: #fff9c4;
+      --color-col-total: #e65100;
+      --bg-row-even: #f5f7fa;
+      --bg-row-today: #ffe082;
+      --border-table: #b0bec5;
+      --color-focus: #1565c0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 16px;
+      line-height: 1.35;
+      color: #263238;
+      background: var(--bg-page);
+      padding: 8px;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    }
+
+    .header {
+      background: var(--bg-header);
+      border-radius: 10px;
+      padding: 12px 10px 10px;
+      margin-bottom: 8px;
+      box-shadow: 0 3px 10px rgba(191, 54, 12, 0.25);
+    }
+
+    h1 {
+      font-size: 20px;
+      text-align: center;
+      margin-bottom: 10px;
+      color: #fff;
+      letter-spacing: 1px;
+    }
+
+    .summary {
+      display: block;
+    }
+
+    .summary-item {
+      background: var(--bg-summary);
+      border: 2px solid var(--border-summary);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+    }
+
+    .summary-label {
+      font-size: 14px;
+      font-weight: bold;
+      color: #e65100;
+      margin-bottom: 4px;
+      letter-spacing: 2px;
+    }
+
+    .summary-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .summary-value {
+      font-size: 28px;
+      font-weight: bold;
+      color: var(--color-money);
+      line-height: 1.2;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    .btn-save-image {
+      position: relative;
+      z-index: 5;
+      flex-shrink: 0;
+      min-height: 44px;
+      min-width: 88px;
+      padding: 8px 14px;
+      font-size: 14px;
+      border: 1px solid #ffb300;
+      border-radius: 8px;
+      background: #fff;
+      color: #e65100;
+      cursor: pointer;
+      font-weight: bold;
+      white-space: nowrap;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      pointer-events: auto;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .btn-save-image:active {
+      background: #fff3e0;
+    }
+
+    .btn-save-image:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .save-toast {
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: calc(70px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 200;
+      max-width: 90%;
+      padding: 10px 16px;
+      border-radius: 20px;
+      background: rgba(0, 0, 0, 0.82);
+      color: #fff;
+      font-size: 14px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .save-toast.show {
+      display: block;
+    }
+
+    body.is-capturing .btn-save-image {
+      visibility: hidden;
+    }
+
+    body.is-capturing #captureArea,
+    body.is-capturing .table-wrap {
+      overflow: visible !important;
+      max-height: none !important;
+      height: auto !important;
+    }
+
+    .image-preview-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.75);
+      padding: 16px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .image-preview-overlay.show {
+      display: flex;
+    }
+
+    .image-preview-overlay img {
+      max-width: 100%;
+      max-height: 75vh;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .image-preview-tip {
+      color: #fff;
+      font-size: 15px;
+      text-align: center;
+    }
+
+    .image-preview-close {
+      min-height: 40px;
+      padding: 8px 20px;
+      font-size: 15px;
+      border: none;
+      border-radius: 8px;
+      background: #fff;
+      color: #333;
+      cursor: pointer;
+    }
+
+    .month-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-month-nav);
+      border: 1px solid var(--border-month-nav);
+      border-radius: 10px;
+      padding: 6px 6px;
+      margin-bottom: 8px;
+      box-shadow: 0 2px 6px rgba(13, 71, 161, 0.1);
+    }
+
+    .month-nav button {
+      min-width: 40px;
+      min-height: 40px;
+      font-size: 24px;
+      border: 1px solid #64b5f6;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--color-month);
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .month-nav button:active {
+      background: #bbdefb;
+    }
+
+    .month-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--color-month);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-bottom: 8px;
+      background: #fff;
+      border: 2px solid var(--border-table);
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 15px;
+    }
+
+    .data-table th,
+    .data-table td {
+      border: 1px solid var(--border-table);
+      padding: 0;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .data-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--bg-table-head);
+      color: #fff;
+      font-weight: bold;
+      font-size: 14px;
+      padding: 9px 4px;
+      white-space: nowrap;
+    }
+
+    .data-table thead th:nth-child(1) {
+      background: var(--bg-table-head-date);
+      color: #880e4f;
+    }
+
+    .data-table thead th:nth-child(2),
+    .data-table thead th:nth-child(3) {
+      background: var(--bg-table-head-input);
+      color: #fff;
+    }
+
+    .data-table thead th:nth-child(4) {
+      background: #f57f17;
+    }
+
+    .data-table tbody tr:nth-child(even) td.col-weight,
+    .data-table tbody tr:nth-child(even) td.col-price {
+      background: var(--bg-row-even);
+    }
+
+    .data-table tbody tr:nth-child(even) td.col-date {
+      background: var(--bg-col-date-even);
+    }
+
+    .data-table tbody tr.today td:not(.col-date) {
+      background: var(--bg-row-today) !important;
+    }
+
+    .data-table tbody tr.today td.col-date {
+      background: var(--bg-col-date-today) !important;
+      color: #bf360c;
+      font-weight: bold;
+    }
+
+    .data-table tbody tr.today td.col-total {
+      color: #b71c1c;
+    }
+
+    .col-date {
+      width: 28%;
+      padding: 6px 4px;
+      font-size: 14px;
+      white-space: nowrap;
+      background: var(--bg-col-date);
+      color: #880e4f;
+    }
+
+    .col-weight,
+    .col-price {
+      width: 22%;
+      background: var(--bg-col-input);
+    }
+
+    .col-total {
+      width: 28%;
+      padding: 6px 4px;
+      font-weight: bold;
+      color: var(--color-col-total);
+      font-size: 15px;
+      background: var(--bg-col-total);
+    }
+
+    .cell-input {
+      width: 100%;
+      height: 36px;
+      font-size: 16px;
+      padding: 0 6px;
+      border: none;
+      background: transparent;
+      text-align: center;
+      color: #1565c0;
+      font-weight: 500;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .cell-input:focus {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+      background: #e3f2fd;
+    }
+
+    .actions {
+      margin-bottom: 8px;
+    }
+
+    .btn-blessing {
+      width: 100%;
+      min-height: 42px;
+      font-size: 16px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      border: 2px solid #b71c1c;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #ff5722 0%, #d50000 100%);
+      color: #fff;
+      cursor: default;
+      box-shadow: 0 2px 8px rgba(213, 0, 0, 0.35);
+    }
+
+    .btn-blessing:active {
+      background: linear-gradient(135deg, #e64a19 0%, #b71c1c 100%);
+    }
+
+  </style>
+</head>
+<body>
+  <div id="captureArea">
+    <div class="header">
+      <h1>烧鸭价格计算器(祝爸妈生意兴隆)</h1>
+      <div class="summary">
+        <div class="summary-item">
+          <div class="summary-label" id="monthToDateLabel">本月累计</div>
+          <div class="summary-row">
+            <div class="summary-value" id="monthToDateTotal">0.00 元</div>
+            <button type="button" class="btn-save-image" id="saveImage" onclick="window.saveMonthImage(event)">保存图片</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="month-nav">
+      <button type="button" id="prevMonth" aria-label="上个月">‹</button>
+      <div class="month-title" id="monthTitle"></div>
+      <button type="button" id="nextMonth" aria-label="下个月">›</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>斤数</th>
+            <th>单价(元/斤)</th>
+            <th>当日总价</th>
+          </tr>
+        </thead>
+        <tbody id="dayList"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="image-preview-overlay" id="imagePreviewOverlay">
+    <img id="imagePreview" alt="月份截图预览">
+    <div class="image-preview-tip">长按图片，选择「保存图片」或「存储到照片」</div>
+    <button type="button" class="image-preview-close" id="closeImagePreview">关闭</button>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn-blessing" id="blessingBtn">祝爸妈生意兴隆</button>
+  </div>
+
+  <div class="save-toast" id="saveToast"></div>
+
+  <script>
+    // ========== Storage ==========
+    const STORAGE_KEY = 'roast_duck_data';
+
+    // 5月测试数据（永久内置）
+    const EMBEDDED_DATA = (function () {
+      const weights = [
+        43, 45, 42, 41, 43, 45, 43, 44, 40, 41, 41, 40, 44, 44, 41,
+        43, 42, 45, 44, 40, 44, 44, 41, 42, 45, 38, 42, 43, 40, 40, 43
+      ];
+      function priceForDay(d) {
+        if (d <= 19) return '6.5';
+        if (d <= 22) return '6.8';
+        if (d <= 25) return '7';
+        return '7.3';
+      }
+      const may = {};
+      for (let d = 1; d <= 31; d++) {
+        may[d] = { weight: String(weights[d - 1]), price: priceForDay(d) };
+      }
+      return { '2026-05': may };
+    })();
+
+    function loadAllData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveAllData(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function monthKey(year, month) {
+      return year + '-' + String(month).padStart(2, '0');
+    }
+
+    function loadMonth(year, month) {
+      const all = loadAllData();
+      const key = monthKey(year, month);
+      const embedded = EMBEDDED_DATA[key] || {};
+      const stored = all[key] || {};
+      return Object.assign({}, embedded, stored);
+    }
+
+    function saveDay(year, month, day, weight, price) {
+      const all = loadAllData();
+      const key = monthKey(year, month);
+      if (!all[key]) all[key] = {};
+      if (!weight && !price) {
+        delete all[key][day];
+      } else {
+        all[key][day] = { weight: weight || '', price: price || '' };
+      }
+      if (Object.keys(all[key]).length === 0) delete all[key];
+      saveAllData(all);
+    }
+
+    function clearMonth(year, month) {
+      const all = loadAllData();
+      delete all[monthKey(year, month)];
+      saveAllData(all);
+    }
+
+    // ========== Calculator ==========
+    function parseNum(val) {
+      if (val === '' || val == null) return null;
+      const n = parseFloat(val);
+      return isNaN(n) ? null : n;
+    }
+
+    function calcDayTotal(weight, price) {
+      const w = parseNum(weight);
+      const p = parseNum(price);
+      if (w == null || p == null) return null;
+      return w * p;
+    }
+
+    function formatMoney(n) {
+      return n.toFixed(2) + ' 元';
+    }
+
+    function getDaysInMonth(year, month) {
+      return new Date(year, month, 0).getDate();
+    }
+
+    function calcMonthToDate(monthData, year, month, today) {
+      const daysInMonth = getDaysInMonth(year, month);
+      const endDay = Math.min(today.getDate(), daysInMonth);
+      let total = 0;
+      for (let d = 1; d <= endDay; d++) {
+        const entry = monthData[d] || monthData[String(d)];
+        if (!entry) continue;
+        const dayTotal = calcDayTotal(entry.weight, entry.price);
+        if (dayTotal != null) total += dayTotal;
+      }
+      return total;
+    }
+
+    function calcFullMonth(monthData, year, month) {
+      const daysInMonth = getDaysInMonth(year, month);
+      let total = 0;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const entry = monthData[d] || monthData[String(d)];
+        if (!entry) continue;
+        const dayTotal = calcDayTotal(entry.weight, entry.price);
+        if (dayTotal != null) total += dayTotal;
+      }
+      return total;
+    }
+
+    // ========== App ==========
+    const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+    let viewYear, viewMonth;
+    let saveTimer = null;
+    let lastSaveImageAt = 0;
+    let saveToastTimer = null;
+
+    function init() {
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth() + 1;
+      render();
+      bindEvents();
+    }
+
+    function bindEvents() {
+      document.getElementById('prevMonth').addEventListener('click', function () {
+        viewMonth--;
+        if (viewMonth < 1) { viewMonth = 12; viewYear--; }
+        render();
+      });
+      document.getElementById('nextMonth').addEventListener('click', function () {
+        viewMonth++;
+        if (viewMonth > 12) { viewMonth = 1; viewYear++; }
+        render();
+      });
+      document.getElementById('saveImage').addEventListener('click', saveMonthImage);
+      document.getElementById('closeImagePreview').addEventListener('click', closeImagePreview);
+    }
+
+    function showSaveToast(message) {
+      var toast = document.getElementById('saveToast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(saveToastTimer);
+      saveToastTimer = setTimeout(function () {
+        toast.classList.remove('show');
+      }, 2600);
+    }
+
+    function closeImagePreview() {
+      const overlay = document.getElementById('imagePreviewOverlay');
+      const img = document.getElementById('imagePreview');
+      if (img.src && img.src.startsWith('blob:')) {
+        URL.revokeObjectURL(img.src);
+      }
+      img.removeAttribute('src');
+      overlay.classList.remove('show');
+    }
+
+    function showImagePreview(blobUrl) {
+      const overlay = document.getElementById('imagePreviewOverlay');
+      document.getElementById('imagePreview').src = blobUrl;
+      overlay.classList.add('show');
+    }
+
+    const IMG_COLORS = {
+      page: '#e8ecf1',
+      headerStart: '#e65100',
+      headerEnd: '#bf360c',
+      summaryBg: '#fff8e1',
+      summaryBorder: '#ffb300',
+      summaryLabel: '#e65100',
+      money: '#b71c1c',
+      monthNav: '#e3f2fd',
+      monthNavBorder: '#90caf9',
+      monthTitle: '#0d47a1',
+      border: '#b0bec5',
+      headDate: '#f48fb1',
+      headDateText: '#880e4f',
+      headInput: '#2196f3',
+      headTotal: '#f57f17',
+      colDate: '#fff0f5',
+      colDateEven: '#fce4ec',
+      colDateToday: '#f8bbd0',
+      colInput: '#ffffff',
+      colInputEven: '#f5f7fa',
+      colTotal: '#fff9c4',
+      colTotalText: '#e65100',
+      rowToday: '#ffe082',
+      inputText: '#1565c0'
+    };
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function fillRoundRect(ctx, x, y, w, h, r, color) {
+      ctx.fillStyle = color;
+      drawRoundRect(ctx, x, y, w, h, r);
+      ctx.fill();
+    }
+
+    function strokeRoundRect(ctx, x, y, w, h, r, color, lineWidth) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth || 1;
+      drawRoundRect(ctx, x, y, w, h, r);
+      ctx.stroke();
+    }
+
+    function fillGradientRoundRect(ctx, x, y, w, h, r, c1, c2) {
+      const grd = ctx.createLinearGradient(x, y, x + w, y + h);
+      grd.addColorStop(0, c1);
+      grd.addColorStop(1, c2);
+      ctx.fillStyle = grd;
+      drawRoundRect(ctx, x, y, w, h, r);
+      ctx.fill();
+    }
+
+    function drawCenterText(ctx, text, x, y, w, h, options) {
+      options = options || {};
+      ctx.fillStyle = options.color || '#000';
+      ctx.font = (options.bold ? 'bold ' : '') + (options.size || 14) +
+        'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x + w / 2, y + h / 2);
+    }
+
+    function buildMonthImageCanvas() {
+      const captureArea = document.getElementById('captureArea');
+      const width = Math.max(320, captureArea ? captureArea.offsetWidth : window.innerWidth - 16);
+      const monthData = loadMonth(viewYear, viewMonth);
+      const today = new Date();
+      const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth() + 1;
+      const daysInMonth = getDaysInMonth(viewYear, viewMonth);
+      const summaryLabel = document.getElementById('monthToDateLabel').textContent;
+      const summaryTotal = document.getElementById('monthToDateTotal').textContent;
+      const monthTitle = viewYear + '年' + viewMonth + '月';
+
+      const headerH = 108;
+      const gap = 8;
+      const monthNavH = 48;
+      const tableHeadH = 34;
+      const rowH = 34;
+      const tableH = tableHeadH + daysInMonth * rowH;
+      const height = headerH + gap + monthNavH + gap + tableH;
+      const isMobile = /Android|iPad|iPhone|iPod|Mobile/i.test(navigator.userAgent);
+      const scale = isMobile ? 1 : Math.min(window.devicePixelRatio || 2, 2);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.fillStyle = IMG_COLORS.page;
+      ctx.fillRect(0, 0, width, height);
+
+      let y = 0;
+      fillGradientRoundRect(ctx, 0, y, width, headerH, 10, IMG_COLORS.headerStart, IMG_COLORS.headerEnd);
+      drawCenterText(ctx, '烧鸭价格计算器(祝爸妈生意兴隆)', 0, y + 10, width, 28, { color: '#fff', size: 18, bold: true });
+
+      const summaryX = 10;
+      const summaryW = width - 20;
+      const summaryY = y + 42;
+      const summaryH = 58;
+      fillRoundRect(ctx, summaryX, summaryY, summaryW, summaryH, 8, IMG_COLORS.summaryBg);
+      strokeRoundRect(ctx, summaryX, summaryY, summaryW, summaryH, 8, IMG_COLORS.summaryBorder, 2);
+      drawCenterText(ctx, summaryLabel, summaryX, summaryY + 6, summaryW, 20, {
+        color: IMG_COLORS.summaryLabel, size: 13, bold: true
+      });
+      drawCenterText(ctx, summaryTotal, summaryX, summaryY + 28, summaryW, 28, {
+        color: IMG_COLORS.money, size: 24, bold: true
+      });
+
+      y += headerH + gap;
+      fillRoundRect(ctx, 0, y, width, monthNavH, 10, IMG_COLORS.monthNav);
+      strokeRoundRect(ctx, 0, y, width, monthNavH, 10, IMG_COLORS.monthNavBorder, 1);
+      drawCenterText(ctx, monthTitle, 0, y, width, monthNavH, {
+        color: IMG_COLORS.monthTitle, size: 17, bold: true
+      });
+
+      y += monthNavH + gap;
+      const colRatios = [0.28, 0.22, 0.22, 0.28];
+      const colWs = colRatios.map(function (r) { return width * r; });
+      const headers = ['日期', '斤数', '单价(元/斤)', '当日总价'];
+      const headColors = [IMG_COLORS.headDate, IMG_COLORS.headInput, IMG_COLORS.headInput, IMG_COLORS.headTotal];
+      const headTextColors = [IMG_COLORS.headDateText, '#fff', '#fff', '#fff'];
+
+      fillRoundRect(ctx, 0, y, width, tableH, 8, '#fff');
+      strokeRoundRect(ctx, 0, y, width, tableH, 8, IMG_COLORS.border, 2);
+
+      let cx = 0;
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = headColors[i];
+        ctx.fillRect(cx, y, colWs[i], tableHeadH);
+        ctx.strokeStyle = IMG_COLORS.border;
+        ctx.strokeRect(cx + 0.5, y + 0.5, colWs[i] - 1, tableHeadH - 1);
+        drawCenterText(ctx, headers[i], cx, y, colWs[i], tableHeadH, {
+          color: headTextColors[i], size: 12, bold: true
+        });
+        cx += colWs[i];
+      }
+
+      let rowY = y + tableHeadH;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const entry = monthData[d] || monthData[String(d)] || { weight: '', price: '' };
+        const date = new Date(viewYear, viewMonth - 1, d);
+        const isToday = isCurrentMonth && d === today.getDate();
+        const dayTotal = calcDayTotal(entry.weight, entry.price);
+        const isEven = d % 2 === 0;
+        const dateBg = isToday ? IMG_COLORS.colDateToday : (isEven ? IMG_COLORS.colDateEven : IMG_COLORS.colDate);
+        const inputBg = isToday ? IMG_COLORS.rowToday : (isEven ? IMG_COLORS.colInputEven : IMG_COLORS.colInput);
+        const totalBg = isToday ? IMG_COLORS.rowToday : IMG_COLORS.colTotal;
+        const rowColors = [dateBg, inputBg, inputBg, totalBg];
+        const rowTexts = [
+          viewMonth + '月' + d + '日 ' + WEEKDAYS[date.getDay()],
+          entry.weight || '',
+          entry.price || '',
+          dayTotal != null ? formatMoney(dayTotal) : '—'
+        ];
+        const textColors = [
+          isToday ? '#bf360c' : IMG_COLORS.headDateText,
+          IMG_COLORS.inputText,
+          IMG_COLORS.inputText,
+          isToday ? '#b71c1c' : IMG_COLORS.colTotalText
+        ];
+
+        cx = 0;
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = rowColors[i];
+          ctx.fillRect(cx, rowY, colWs[i], rowH);
+          ctx.strokeStyle = IMG_COLORS.border;
+          ctx.strokeRect(cx + 0.5, rowY + 0.5, colWs[i] - 1, rowH - 1);
+          drawCenterText(ctx, rowTexts[i], cx, rowY, colWs[i], rowH, {
+            color: textColors[i],
+            size: i === 0 ? 12 : 14,
+            bold: isToday || i === 3
+          });
+          cx += colWs[i];
+        }
+        rowY += rowH;
+      }
+
+      return canvas;
+    }
+
+    function downloadImageDataUrl(dataUrl, filename) {
+      var link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    function saveMonthImage(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      var now = Date.now();
+      if (now - lastSaveImageAt < 1000) return;
+      lastSaveImageAt = now;
+
+      var btn = document.getElementById('saveImage');
+      var originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '生成中...';
+      showSaveToast('正在生成图片...');
+
+      setTimeout(function () {
+        try {
+          if (document.activeElement && document.activeElement.blur) {
+            document.activeElement.blur();
+          }
+
+          var canvas = buildMonthImageCanvas();
+          var dataUrl = canvas.toDataURL('image/png');
+          var filename = '烧鸭价格_' + viewYear + '年' + viewMonth + '月.png';
+          var isMobile = /Android|iPad|iPhone|iPod|Mobile/i.test(navigator.userAgent);
+
+          if (isMobile) {
+            showImagePreview(dataUrl);
+            showSaveToast('长按图片保存到相册');
+          } else {
+            downloadImageDataUrl(dataUrl, filename);
+            showSaveToast('图片已下载');
+          }
+        } catch (err) {
+          alert('生成失败：' + (err && err.message ? err.message : '请重试'));
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      }, 50);
+    }
+
+    window.saveMonthImage = saveMonthImage;
+
+    function render() {
+      document.getElementById('monthTitle').textContent = viewYear + '年' + viewMonth + '月';
+      const monthData = loadMonth(viewYear, viewMonth);
+      const today = new Date();
+      const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth() + 1;
+      const daysInMonth = getDaysInMonth(viewYear, viewMonth);
+
+      const tbody = document.getElementById('dayList');
+      tbody.innerHTML = '';
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const entry = monthData[d] || monthData[String(d)] || { weight: '', price: '' };
+        const date = new Date(viewYear, viewMonth - 1, d);
+        const isToday = isCurrentMonth && d === today.getDate();
+        const dayTotal = calcDayTotal(entry.weight, entry.price);
+
+        const row = document.createElement('tr');
+        row.className = isToday ? 'today' : '';
+        row.dataset.day = d;
+
+        row.innerHTML =
+          '<td class="col-date">' + viewMonth + '月' + d + '日 ' + WEEKDAYS[date.getDay()] + '</td>' +
+          '<td class="col-weight"><input type="text" inputmode="decimal" class="cell-input input-weight" value="' + escapeAttr(entry.weight) + '"></td>' +
+          '<td class="col-price"><input type="text" inputmode="decimal" class="cell-input input-price" value="' + escapeAttr(entry.price) + '"></td>' +
+          '<td class="col-total"><span class="day-total-value">' + (dayTotal != null ? formatMoney(dayTotal) : '—') + '</span></td>';
+
+        const weightInput = row.querySelector('.input-weight');
+        const priceInput = row.querySelector('.input-price');
+
+        function onInput() {
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(function () {
+            const day = parseInt(row.dataset.day, 10);
+            saveDay(viewYear, viewMonth, day, weightInput.value.trim(), priceInput.value.trim());
+            updateSummaries(loadMonth(viewYear, viewMonth));
+            updateRowTotal(row, weightInput.value.trim(), priceInput.value.trim());
+          }, 300);
+        }
+
+        weightInput.addEventListener('input', onInput);
+        priceInput.addEventListener('input', onInput);
+
+        tbody.appendChild(row);
+      }
+
+      updateSummaries(monthData);
+    }
+
+    function escapeAttr(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function updateRowTotal(row, weight, price) {
+      const dayTotal = calcDayTotal(weight, price);
+      row.querySelector('.day-total-value').textContent = dayTotal != null ? formatMoney(dayTotal) : '—';
+    }
+
+    function updateSummaries(monthData) {
+      const today = new Date();
+      const isCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth() + 1;
+
+      const monthToDate = isCurrentMonth
+        ? calcMonthToDate(monthData, viewYear, viewMonth, today)
+        : calcFullMonth(monthData, viewYear, viewMonth);
+
+      document.getElementById('monthToDateLabel').textContent = isCurrentMonth
+        ? '本月累计'
+        : viewYear + '年' + viewMonth + '月合计（1号至月末）';
+      document.getElementById('monthToDateTotal').textContent = formatMoney(monthToDate);
+    }
+
+    init();
+  </script>
+</body>
+</html>
